@@ -97,7 +97,7 @@ run_test() {
     exp_tags="${7:-}"
     exp_body="${8:-}"
     exp_auth="${9:-false}"
-    shift 9 2>/dev/null || shift $#
+    if [ $# -ge 9 ]; then shift 9; else shift $#; fi
 
     before=0
     if [ -f "$DRYRUN_FILE" ]; then
