@@ -187,6 +187,11 @@ run_test "codex PermissionRequest" "codex" "${FIXTURES_DIR}/codex-permission.jso
 # Unknown agent
 run_test "unknown agent skip" "unknown-bot" "${FIXTURES_DIR}/claude-stop.json" 0
 
+# NTFY_AGENT_SKIP opt-out
+export NTFY_AGENT_SKIP=1
+run_test "NTFY_AGENT_SKIP=1 skip" "claude" "${FIXTURES_DIR}/claude-stop.json" 0
+unset NTFY_AGENT_SKIP
+
 # Missing topic
 export NTFY_AGENT_CONFIG="$CFG_NO_TOPIC"
 run_test "missing topic skip" "claude" "${FIXTURES_DIR}/claude-stop.json" 0

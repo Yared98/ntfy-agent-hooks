@@ -51,6 +51,13 @@ Config file path: `NTFY_AGENT_CONFIG` if set, otherwise `~/.ntfy-agent-hooks.jso
 
 `token` may also be `"file:<path>"` to read the token from a file (trimmed).
 
+## Scripted runs
+
+Headless runs fire the same hooks as your own sessions (for example a tool that polls `claude -p "/usage"`), and the hook cannot tell them apart. Silence them with either:
+
+- `NTFY_AGENT_SKIP=1` in the environment of that run (the hook exits without sending), or
+- for Claude Code, `claude -p ... --settings '{"disableAllHooks": true}'`, which turns off every hook for that run.
+
 ## Idle Gate & De-duplication
 
 - **Idle gate**: skips notifications if keyboard/mouse idle time is below `idle_seconds` (default `120`). Set `idle_seconds: 0` to disable.

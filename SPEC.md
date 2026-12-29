@@ -37,6 +37,7 @@ Hard rules for both scripts:
   Only: agent display name, kind, project folder base name (last path component of the cwd),
   and, in manual mode, the `--text` given (truncated to 200 chars).
 - Never print the token, not even in debug.
+- `NTFY_AGENT_SKIP=1` in the environment: exit at once, nothing sent (opt-out for scripted runs).
 
 ## Event mapping (payload → kind, or skip)
 

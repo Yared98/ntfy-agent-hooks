@@ -142,6 +142,10 @@ run_main() {
         shift
     done
 
+    # Opt-out for scripted runs (e.g. `claude -p` launched by other tools).
+    if [ "${NTFY_AGENT_SKIP:-}" = "1" ]; then
+        return 0
+    fi
     if [ -z "$AGENT" ]; then
         return 0
     fi

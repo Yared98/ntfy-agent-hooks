@@ -51,6 +51,13 @@ Caminho do arquivo de configuração: `NTFY_AGENT_CONFIG` se definido, caso cont
 
 `token` também pode ser `"file:<caminho>"` para ler o token de um arquivo (com espaços removidos).
 
+## Execuções automáticas
+
+Execuções sem interface disparam os mesmos hooks das suas sessões (por exemplo, uma ferramenta que consulta `claude -p "/usage"`), e o hook não consegue diferenciar uma da outra. Para silenciá-las:
+
+- `NTFY_AGENT_SKIP=1` no ambiente dessa execução (o hook sai sem enviar), ou
+- no Claude Code, `claude -p ... --settings '{"disableAllHooks": true}'`, que desliga todos os hooks daquela execução.
+
 ## Controle de Inatividade e Deduplicação
 
 - **Controle de inatividade (idle gate)**: ignora notificações se o tempo sem uso de teclado/mouse for menor que `idle_seconds` (padrão `120`). Defina `idle_seconds: 0` para desativar.

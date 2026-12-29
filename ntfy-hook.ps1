@@ -162,6 +162,10 @@ function Get-TempDirectory {
 }
 
 try {
+    # Opt-out for scripted runs (e.g. `claude -p` launched by other tools).
+    if ($env:NTFY_AGENT_SKIP -eq '1') {
+        exit 0
+    }
     if ([string]::IsNullOrWhiteSpace($Agent)) {
         exit 0
     }

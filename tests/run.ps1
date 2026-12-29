@@ -190,6 +190,11 @@ try {
     # Unknown agent
     Invoke-HookTest -Name 'unknown agent skip' -Agent 'unknown-bot' -FixturePath (Join-Path $fixturesDir 'claude-stop.json') -ExpectSend $false
 
+    # NTFY_AGENT_SKIP opt-out
+    $env:NTFY_AGENT_SKIP = '1'
+    Invoke-HookTest -Name 'NTFY_AGENT_SKIP=1 skip' -Agent 'claude' -FixturePath (Join-Path $fixturesDir 'claude-stop.json') -ExpectSend $false
+    Remove-Item Env:NTFY_AGENT_SKIP
+
     # Missing topic
     $env:NTFY_AGENT_CONFIG = $cfgNoTopic
     Invoke-HookTest -Name 'missing topic skip' -Agent 'claude' -FixturePath (Join-Path $fixturesDir 'claude-stop.json') -ExpectSend $false
