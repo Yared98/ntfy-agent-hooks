@@ -25,6 +25,7 @@ $env:NTFY_AGENT_SERVER = ''
 $env:NTFY_AGENT_TOPIC = ''
 $env:NTFY_AGENT_TOKEN = ''
 $env:NTFY_AGENT_IDLE = ''
+$env:NTFY_AGENT_INCLUDE_TITLE = ''
 
 $dryrunFile = Join-Path $testTemp 'dryrun.jsonl'
 $cfgDefault = Join-Path $testTemp 'config-default.json'
@@ -229,6 +230,39 @@ try {
     $env:NTFY_AGENT_CONFIG = $cfgAgentsFilter
     Invoke-HookTest -Name 'agents filter skip' -Agent 'cursor' -ExtraArgs @('-Kind', 'done', '-Text', 'filtered') -ExpectSend $false
     Invoke-HookTest -Name 'agents filter allow' -Agent 'claude' -ExtraArgs @('-Kind', 'done', '-Text', 'allowed') -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody 'allowed'
+
+    # include_title: conversation title appended to the body (opt-in)
+    $cfgTitle = Join-Path $testTemp 'config-title.json'
+    [System.IO.File]::WriteAllText($cfgTitle, '{"server":"https://ntfy.sh","topic":"my-agents","idle_seconds":120,"include_title":true}', $utf8NoBom)
+    $transcript = Join-Path $fixturesDir 'claude-transcript.jsonl'
+    $payloadTitle = Join-Path $testTemp 'payload-title.json'
+    function Write-ClaudePayload([string]$Session, [string]$Transcript) {
+        $obj = [ordered]@{ hook_event_name = 'Stop'; cwd = '/home/user/demo-claude'; session_id = $Session; transcript_path = $Transcript }
+        [System.IO.File]::WriteAllText($payloadTitle, ($obj | ConvertTo-Json -Compress), $utf8NoBom)
+    }
+    # Expected body is "demo-claude <middle dot> Acao no ntfy" with accents, built from char codes so this file stays ASCII
+    $expTitleBody = 'demo-claude ' + [char]0x00B7 + ' A' + [char]0x00E7 + [char]0x00E3 + 'o no ntfy'
+
+    $env:NTFY_AGENT_CONFIG = $cfgTitle
+    Write-ClaudePayload 'title-1' $transcript
+    Invoke-HookTest -Name 'title from transcript' -Agent 'claude' -FixturePath $payloadTitle -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody $expTitleBody
+    Write-ClaudePayload 'title-2' (Join-Path $testTemp 'missing.jsonl')
+    Invoke-HookTest -Name 'title missing transcript' -Agent 'claude' -FixturePath $payloadTitle -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody 'demo-claude'
+    $cursorObj = [ordered]@{ hook_event_name = 'stop'; status = 'completed'; workspace_roots = @('/home/user/demo-cursor'); conversation_id = 'title-3'; conversation_title = ('Fix   login ' + ('b' * 100)) }
+    [System.IO.File]::WriteAllText($payloadTitle, ($cursorObj | ConvertTo-Json -Compress), $utf8NoBom)
+    Invoke-HookTest -Name 'title from payload truncated 80' -Agent 'cursor' -FixturePath $payloadTitle -ExpectedTitle 'Cursor: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody ('demo-cursor ' + [char]0x00B7 + ' Fix login ' + ('b' * 70))
+    $env:NTFY_AGENT_INCLUDE_TITLE = '0'
+    Write-ClaudePayload 'title-4' $transcript
+    Invoke-HookTest -Name 'title env 0 overrides config' -Agent 'claude' -FixturePath $payloadTitle -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody 'demo-claude'
+    $env:NTFY_AGENT_INCLUDE_TITLE = ''
+    $env:NTFY_AGENT_CONFIG = $cfgDefault
+    Write-ClaudePayload 'title-5' $transcript
+    Invoke-HookTest -Name 'title off by default' -Agent 'claude' -FixturePath $payloadTitle -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody 'demo-claude'
+    $env:NTFY_AGENT_INCLUDE_TITLE = '1'
+    Write-ClaudePayload 'title-6' $transcript
+    Invoke-HookTest -Name 'title env 1 enables' -Agent 'claude' -FixturePath $payloadTitle -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody $expTitleBody
+    Invoke-HookTest -Name 'title not used in manual mode' -Agent 'claude' -ExtraArgs @('-Kind', 'done', '-Text', 'manual-text') -ExpectedTitle 'Claude Code: Done' -ExpectedPriority 3 -ExpectedTags 'white_check_mark' -ExpectedBody 'manual-text'
+    $env:NTFY_AGENT_INCLUDE_TITLE = ''
 } finally {
     $env:TMP = $origTmp
     $env:TEMP = $origTemp

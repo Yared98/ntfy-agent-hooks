@@ -87,6 +87,40 @@ encode_rfc2047_if_needed() {
     fi
 }
 
+# Prints the conversation title: $1 if given, else the last custom-title record in
+# the last 1 MB of the transcript $2 (Claude Code). One line, at most 80 characters.
+get_title() {
+    t_raw="$1"
+    t_file="$2"
+    t_line=""
+    if [ -z "$t_raw" ] && [ -n "$t_file" ] && [ -f "$t_file" ]; then
+        t_line=$(tail -c 1048576 "$t_file" 2>/dev/null | grep -E '^\{"type": ?"custom-title"' 2>/dev/null | tail -n 1)
+    fi
+    if [ -z "$t_raw" ] && [ -z "$t_line" ]; then
+        return 0
+    fi
+    if [ "$JSON_TOOL" = "jq" ]; then
+        jq -rn --arg raw "$t_raw" --arg line "$t_line" '
+            (if $raw != "" then $raw else (($line | fromjson? // {}) | (.customTitle // "") | tostring) end)
+            | gsub("[[:space:][:cntrl:]]+"; " ") | sub("^ +"; "") | sub(" +$"; "")
+            | .[0:80] | sub(" +$"; "")
+        ' 2>/dev/null
+    else
+        "$JSON_TOOL" -c '
+import json, re, sys
+raw, line = sys.argv[1], sys.argv[2]
+t = raw
+if not t and line:
+    try:
+        t = json.loads(line).get("customTitle") or ""
+    except Exception:
+        t = ""
+t = re.sub(r"[\s\x00-\x1f\x7f]+", " ", str(t)).strip()[:80].rstrip()
+sys.stdout.buffer.write(t.encode("utf-8"))
+' "$t_raw" "$t_line" 2>/dev/null
+    fi
+}
+
 get_idle_seconds() {
     if [ -n "${NTFY_AGENT_IDLE_SECONDS:-}" ]; then
         printf '%s' "$NTFY_AGENT_IDLE_SECONDS"
@@ -170,6 +204,8 @@ run_main() {
     RESOLVED_KIND=""
     FOLDER_NAME=""
     SESSION_ID=""
+    P_TITLE=""
+    P_TRANSCRIPT=""
 
     if [ -n "$KIND_ARG" ]; then
         IS_MANUAL=1
@@ -202,7 +238,9 @@ run_main() {
                 "P_STATUS=" + ((.status // "") | tostring | @sh),
                 "P_TERM_REASON=" + ((.terminationReason // "") | tostring | @sh),
                 "P_FOLDER_RAW=" + (first_non_empty([.cwd, (.workspace_roots[0]? // null), (.workspacePaths[0]? // null), (.workspaceRoots[0]? // null)]) | @sh),
-                "P_SESSION=" + (first_non_empty([.session_id, .sessionId, .conversation_id, .conversationId, .rootConversationId]) | @sh)
+                "P_SESSION=" + (first_non_empty([.session_id, .sessionId, .conversation_id, .conversationId, .rootConversationId]) | @sh),
+                "P_TITLE=" + (first_non_empty([.conversation_title, .conversationTitle, .session_title, .sessionTitle]) | @sh),
+                "P_TRANSCRIPT=" + (first_non_empty([.transcript_path, .transcriptPath]) | @sh)
             ' 2>/dev/null) || { debug_log "Invalid payload JSON"; return 0; }
             eval "$PARSED"
         else
@@ -236,6 +274,8 @@ out = {
     "P_TERM_REASON": s(d.get("terminationReason")),
     "P_FOLDER_RAW": first_non_empty([d.get("cwd"), arr0("workspace_roots"), arr0("workspacePaths"), arr0("workspaceRoots")]),
     "P_SESSION": first_non_empty([d.get("session_id"), d.get("sessionId"), d.get("conversation_id"), d.get("conversationId"), d.get("rootConversationId")]),
+    "P_TITLE": first_non_empty([d.get("conversation_title"), d.get("conversationTitle"), d.get("session_title"), d.get("sessionTitle")]),
+    "P_TRANSCRIPT": first_non_empty([d.get("transcript_path"), d.get("transcriptPath")]),
 }
 for k, v in out.items():
     print(f"{k}={shlex.quote(v)}")
@@ -332,6 +372,7 @@ for k, v in out.items():
     CFG_PRIO_ATTN="4"
     CFG_PRIO_ERR="4"
     CFG_AGENT_ALLOWED="1"
+    CFG_INCLUDE_TITLE="0"
 
     if [ -f "$CONFIG_PATH" ]; then
         if [ "$JSON_TOOL" = "jq" ]; then
@@ -343,7 +384,8 @@ for k, v in out.items():
                 "CFG_PRIO_DONE=" + (if .priority.done != null then (.priority.done | tostring) else "3" end | @sh),
                 "CFG_PRIO_ATTN=" + (if .priority.attention != null then (.priority.attention | tostring) else "4" end | @sh),
                 "CFG_PRIO_ERR=" + (if .priority.error != null then (.priority.error | tostring) else "4" end | @sh),
-                "CFG_AGENT_ALLOWED=" + (if .agents != null then (if ([.agents[] | ascii_downcase] | index($agent)) != null then "1" else "0" end) else "1" end | @sh)
+                "CFG_AGENT_ALLOWED=" + (if .agents != null then (if ([.agents[] | ascii_downcase] | index($agent)) != null then "1" else "0" end) else "1" end | @sh),
+                "CFG_INCLUDE_TITLE=" + (if (.include_title == true or .include_title == "true" or .include_title == 1 or .include_title == "1") then "1" else "0" end | @sh)
             ' "$CONFIG_PATH" 2>/dev/null) || debug_log "Failed to parse config"
             if [ -n "${CFG_PARSED:-}" ]; then
                 eval "$CFG_PARSED"
@@ -373,6 +415,7 @@ out = {
     "CFG_PRIO_ATTN": str(prio.get("attention")) if prio.get("attention") is not None else "4",
     "CFG_PRIO_ERR": str(prio.get("error")) if prio.get("error") is not None else "4",
     "CFG_AGENT_ALLOWED": allowed,
+    "CFG_INCLUDE_TITLE": "1" if str(c.get("include_title")).strip().lower() in ("true", "1") else "0",
 }
 for k, v in out.items():
     print(f"{k}={shlex.quote(v)}")
@@ -387,6 +430,10 @@ for k, v in out.items():
     if [ -n "${NTFY_AGENT_TOPIC:-}" ]; then CFG_TOPIC="$NTFY_AGENT_TOPIC"; fi
     if [ -n "${NTFY_AGENT_TOKEN:-}" ]; then CFG_TOKEN="$NTFY_AGENT_TOKEN"; fi
     if [ -n "${NTFY_AGENT_IDLE:-}" ]; then CFG_IDLE="$NTFY_AGENT_IDLE"; fi
+    case "$(to_lower "${NTFY_AGENT_INCLUDE_TITLE:-}")" in
+        1|true) CFG_INCLUDE_TITLE="1" ;;
+        0|false) CFG_INCLUDE_TITLE="0" ;;
+    esac
 
     CFG_SERVER=$(printf '%s' "$CFG_SERVER" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s:/*$::')
     CFG_TOPIC=$(printf '%s' "$CFG_TOPIC" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
@@ -492,6 +539,18 @@ ${ts} ${h}"
         BODY="$FOLDER_NAME"
     else
         BODY="(no project)"
+    fi
+
+    # Opt-in: append the conversation title (from the payload, else the transcript).
+    if [ "$CFG_INCLUDE_TITLE" = "1" ] && [ "$IS_MANUAL" != "1" ]; then
+        CONV_TITLE=$(get_title "$P_TITLE" "$P_TRANSCRIPT")
+        if [ -n "$CONV_TITLE" ]; then
+            if [ -n "$FOLDER_NAME" ]; then
+                BODY="${FOLDER_NAME} · ${CONV_TITLE}"
+            else
+                BODY="$CONV_TITLE"
+            fi
+        fi
     fi
 
     URL="${CFG_SERVER}/${CFG_TOPIC}"

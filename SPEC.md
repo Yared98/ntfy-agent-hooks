@@ -99,6 +99,7 @@ Env vars override file values. Missing server or topic → skip silently.
 | idle_seconds | `NTFY_AGENT_IDLE` | 120 |
 | priority | — | as above |
 | agents | — | all; an agent not listed → skip |
+| include_title | `NTFY_AGENT_INCLUDE_TITLE` (`1`/`0`) | false |
 
 `token` may also be `"file:<path>"`: the token is read from that file (trimmed).
 
@@ -110,6 +111,11 @@ Env vars override file values. Missing server or topic → skip silently.
 - `Priority: <n>`
 - `Tags: white_check_mark` (done) / `raising_hand` (attention) / `x` (error)
 - body (UTF-8): project folder base name; in manual mode `--text` when given, else the folder; if both empty, `(no project)`.
+- with `include_title` on (hook mode only), the conversation title is appended: `<folder> · <title>`, or just
+  `<title>` without a folder. Source: payload `conversation_title` / `conversationTitle` / `session_title` /
+  `sessionTitle`, else the last `{"type":"custom-title","customTitle":...}` record in the last 1 MB of
+  `transcript_path` (Claude Code). Whitespace and control characters collapse to one space; at most 80
+  characters. No title found → body unchanged.
 
 Header values must be ASCII; if the title would contain non-ASCII, send it RFC 2047 encoded
 (`=?UTF-8?B?...?=`), which ntfy accepts.

@@ -48,8 +48,14 @@ Config file path: `NTFY_AGENT_CONFIG` if set, otherwise `~/.ntfy-agent-hooks.jso
 | `idle_seconds` | `NTFY_AGENT_IDLE` | `120` |
 | `priority` | — | `{"done":3,"attention":4,"error":4}` |
 | `agents` | — | all agents |
+| `include_title` | `NTFY_AGENT_INCLUDE_TITLE` (`1`/`0`) | `false` |
 
 `token` may also be `"file:<path>"` to read the token from a file (trimmed).
+
+`include_title: true` appends the conversation title to the body (`my-project · Fix login bug`, at most 80
+characters). Claude Code is supported (the title comes from the session transcript); other agents only if
+their hook payload carries a `conversation_title` or `session_title` field. Off by default, since the title
+is conversation content sent to your ntfy server.
 
 ## Scripted runs
 
@@ -78,7 +84,7 @@ powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Users\YO
 ## Privacy & Safety
 
 - Always exits `0` and never writes to stdout.
-- Never sends prompt text, agent output, tool input/output, file contents, commands, or e-mail — only the agent display name, status, project folder base name (or `--text` in manual mode, truncated to 200 chars).
+- Never sends prompt text, agent output, tool input/output, file contents, commands, or e-mail — only the agent display name, status, project folder base name (or `--text` in manual mode, truncated to 200 chars). With `include_title` on, also the conversation title.
 - HTTP timeout is 3 seconds with no retries.
 
 ## Tests

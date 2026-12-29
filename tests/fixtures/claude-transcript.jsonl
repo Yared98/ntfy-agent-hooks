@@ -1,0 +1,5 @@
+{"type":"user","message":{"role":"user","content":"hello"},"sessionId":"title-demo"}
+{"type":"custom-title","customTitle":"Old title","sessionId":"title-demo"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","input":{"type":"custom-title","customTitle":"decoy"}}]},"sessionId":"title-demo"}
+{"type":"custom-title","customTitle":"  Ação   no\tntfy\n","sessionId":"title-demo"}
+{"type":"assistant","message":{"content":"done"},"sessionId":"title-demo"}

@@ -48,8 +48,14 @@ Caminho do arquivo de configuração: `NTFY_AGENT_CONFIG` se definido, caso cont
 | `idle_seconds` | `NTFY_AGENT_IDLE` | `120` |
 | `priority` | — | `{"done":3,"attention":4,"error":4}` |
 | `agents` | — | todos os agentes |
+| `include_title` | `NTFY_AGENT_INCLUDE_TITLE` (`1`/`0`) | `false` |
 
 `token` também pode ser `"file:<caminho>"` para ler o token de um arquivo (com espaços removidos).
+
+`include_title: true` acrescenta o título da conversa ao corpo (`meu-projeto · Corrigir login`, até 80
+caracteres). Funciona no Claude Code (o título vem da transcrição da sessão); nos outros agentes, só se o
+payload do hook trouxer um campo `conversation_title` ou `session_title`. Desligado por padrão, porque o
+título é conteúdo da conversa enviado ao seu servidor ntfy.
 
 ## Execuções automáticas
 
@@ -78,7 +84,7 @@ powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Users\YO
 ## Privacidade e Segurança
 
 - Sempre retorna código de saída `0` e nunca escreve em stdout.
-- Nunca envia texto de prompt, saída do agente, entrada/saída de ferramentas, conteúdo de arquivos, comandos ou e-mail — apenas o nome de exibição do agente, status e nome da pasta do projeto (ou `--text` no modo manual, truncado em 200 caracteres).
+- Nunca envia texto de prompt, saída do agente, entrada/saída de ferramentas, conteúdo de arquivos, comandos ou e-mail — apenas o nome de exibição do agente, status e nome da pasta do projeto (ou `--text` no modo manual, truncado em 200 caracteres). Com `include_title` ligado, também o título da conversa.
 - Timeout HTTP de 3 segundos, sem retentativas.
 
 ## Testes

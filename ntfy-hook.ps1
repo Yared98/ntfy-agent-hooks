@@ -151,6 +151,62 @@ function Get-Sha256Hex {
     }
 }
 
+function Get-CleanTitle {
+    param([string]$Value)
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return ''
+    }
+    $t = ([regex]::Replace($Value, '[\s\x00-\x1f\x7f]+', ' ')).Trim()
+    if ($t.Length -gt 80) {
+        $t = $t.Substring(0, 80)
+        if ([char]::IsHighSurrogate($t[$t.Length - 1])) {
+            $t = $t.Substring(0, $t.Length - 1)
+        }
+        $t = $t.TrimEnd()
+    }
+    return $t
+}
+
+function Get-TranscriptTitle {
+    # Claude Code appends {"type":"custom-title","customTitle":...} records to the
+    # session transcript; the last one is the current title. Transcripts can reach
+    # hundreds of MB, so only the last 1 MB is read.
+    param([string]$PathStr)
+    if ([string]::IsNullOrWhiteSpace($PathStr) -or -not (Test-Path -LiteralPath $PathStr -PathType Leaf)) {
+        return ''
+    }
+    $tailBytes = 1048576
+    $fs = New-Object System.IO.FileStream($PathStr, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    try {
+        $start = [Math]::Max([int64]0, $fs.Length - $tailBytes)
+        $null = $fs.Seek($start, [System.IO.SeekOrigin]::Begin)
+        $buf = New-Object byte[] ($fs.Length - $start)
+        $read = 0
+        while ($read -lt $buf.Length) {
+            $n = $fs.Read($buf, $read, $buf.Length - $read)
+            if ($n -le 0) { break }
+            $read += $n
+        }
+    } finally {
+        $fs.Dispose()
+    }
+    $text = (New-Object System.Text.UTF8Encoding($false)).GetString($buf, 0, $read)
+    $last = $null
+    foreach ($line in ($text -split "`r?`n")) {
+        if ($line -match '^\{"type": ?"custom-title"') {
+            $last = $line
+        }
+    }
+    if ($null -eq $last) {
+        return ''
+    }
+    try {
+        return [string](($last | ConvertFrom-Json).customTitle)
+    } catch {
+        return ''
+    }
+}
+
 function Get-TempDirectory {
     $candidates = @($env:TMPDIR, $env:TMP, $env:TEMP, [System.IO.Path]::GetTempPath())
     foreach ($c in $candidates) {
@@ -187,6 +243,8 @@ try {
     $resolvedKind = ''
     $folderName = ''
     $sessionId = ''
+    $directTitle = ''
+    $transcriptPath = ''
 
     if ($isManual) {
         $k = $Kind.Trim().ToLowerInvariant()
@@ -220,6 +278,13 @@ try {
             $payload.conversationId,
             $payload.rootConversationId
         )
+        $directTitle = Get-FirstNonEmpty @(
+            $payload.conversation_title,
+            $payload.conversationTitle,
+            $payload.session_title,
+            $payload.sessionTitle
+        )
+        $transcriptPath = Get-FirstNonEmpty @($payload.transcript_path, $payload.transcriptPath)
 
         switch ($agentKey) {
             'claude' {
@@ -314,8 +379,12 @@ try {
     $idleThreshold = 120
     $priorities = @{ 'done' = 3; 'attention' = 4; 'error' = 4 }
     $allowedAgents = @('claude', 'cursor', 'grok', 'agy', 'gemini', 'codex')
+    $includeTitle = $false
 
     if ($null -ne $cfg) {
+        if ($null -ne $cfg.include_title) {
+            $includeTitle = ([string]$cfg.include_title) -in @('true', '1')
+        }
         if (-not [string]::IsNullOrWhiteSpace($cfg.server)) { $server = [string]$cfg.server }
         if (-not [string]::IsNullOrWhiteSpace($cfg.topic)) { $topic = [string]$cfg.topic }
         if (-not [string]::IsNullOrWhiteSpace($cfg.token)) { $token = [string]$cfg.token }
@@ -353,6 +422,9 @@ try {
         if ([int]::TryParse($env:NTFY_AGENT_IDLE, [ref]$idleEnv)) {
             $idleThreshold = $idleEnv
         }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:NTFY_AGENT_INCLUDE_TITLE)) {
+        $includeTitle = $env:NTFY_AGENT_INCLUDE_TITLE.Trim() -in @('true', '1')
     }
 
     $server = $server.Trim().TrimEnd('/')
@@ -444,6 +516,27 @@ try {
         $body = $folderName
     } else {
         $body = '(no project)'
+    }
+
+    # Opt-in: append the conversation title (from the payload, else the transcript).
+    if ($includeTitle -and -not $isManual) {
+        $convTitle = $directTitle
+        if ([string]::IsNullOrWhiteSpace($convTitle)) {
+            try {
+                $convTitle = Get-TranscriptTitle $transcriptPath
+            } catch {
+                Write-DebugLog "Transcript title unavailable: $($_.Exception.Message)"
+                $convTitle = ''
+            }
+        }
+        $convTitle = Get-CleanTitle $convTitle
+        if (-not [string]::IsNullOrEmpty($convTitle)) {
+            if ([string]::IsNullOrEmpty($folderName)) {
+                $body = $convTitle
+            } else {
+                $body = "$folderName $([char]0x00B7) $convTitle"
+            }
+        }
     }
 
     $url = "$server/$topic"

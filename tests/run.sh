@@ -12,7 +12,7 @@ trap 'rm -rf "$TEST_TEMP"' EXIT
 export TMPDIR="$TEST_TEMP"
 export TMP="$TEST_TEMP"
 export TEMP="$TEST_TEMP"
-unset NTFY_AGENT_SERVER NTFY_AGENT_TOPIC NTFY_AGENT_TOKEN NTFY_AGENT_IDLE 2>/dev/null || true
+unset NTFY_AGENT_SERVER NTFY_AGENT_TOPIC NTFY_AGENT_TOKEN NTFY_AGENT_IDLE NTFY_AGENT_INCLUDE_TITLE 2>/dev/null || true
 
 DRYRUN_FILE="${TEST_TEMP}/dryrun.jsonl"
 CFG_DEFAULT="${TEST_TEMP}/config-default.json"
@@ -226,6 +226,36 @@ export NTFY_AGENT_CONFIG="$CFG_DEFAULT"
 export NTFY_AGENT_CONFIG="$CFG_AGENTS_FILTER"
 run_test "agents filter skip" "cursor" "" 0 "" 0 "" "" "false" --kind done --text "filtered"
 run_test "agents filter allow" "claude" "" 1 "Claude Code: Done" 3 "white_check_mark" "allowed" "false" --kind done --text "allowed"
+
+# include_title: conversation title appended to the body (opt-in)
+CFG_TITLE="${TEST_TEMP}/config-title.json"
+printf '{"server":"https://ntfy.sh","topic":"my-agents","idle_seconds":120,"include_title":true}\n' > "$CFG_TITLE"
+TRANSCRIPT="${FIXTURES_DIR}/claude-transcript.jsonl"
+mk_claude_payload() {
+    printf '{"hook_event_name":"Stop","cwd":"/home/user/demo-claude","session_id":"%s","transcript_path":"%s"}\n' "$2" "$3" > "$1"
+}
+P_T="${TEST_TEMP}/payload-title.json"
+export NTFY_AGENT_CONFIG="$CFG_TITLE"
+mk_claude_payload "$P_T" "title-1" "$TRANSCRIPT"
+run_test "title from transcript" "claude" "$P_T" 1 "Claude Code: Done" 3 "white_check_mark" "demo-claude · Ação no ntfy" "false"
+mk_claude_payload "$P_T" "title-2" "${TEST_TEMP}/missing.jsonl"
+run_test "title missing transcript" "claude" "$P_T" 1 "Claude Code: Done" 3 "white_check_mark" "demo-claude" "false"
+LONG_TITLE="Fix   login $(awk 'BEGIN { for (i=0; i<100; i++) printf "b" }')"
+EXP_TITLE="demo-cursor · Fix login $(awk 'BEGIN { for (i=0; i<70; i++) printf "b" }')"
+printf '{"hook_event_name":"stop","status":"completed","workspace_roots":["/home/user/demo-cursor"],"conversation_id":"title-3","conversation_title":"%s"}\n' "$LONG_TITLE" > "$P_T"
+run_test "title from payload truncated 80" "cursor" "$P_T" 1 "Cursor: Done" 3 "white_check_mark" "$EXP_TITLE" "false"
+export NTFY_AGENT_INCLUDE_TITLE=0
+mk_claude_payload "$P_T" "title-4" "$TRANSCRIPT"
+run_test "title env 0 overrides config" "claude" "$P_T" 1 "Claude Code: Done" 3 "white_check_mark" "demo-claude" "false"
+unset NTFY_AGENT_INCLUDE_TITLE
+export NTFY_AGENT_CONFIG="$CFG_DEFAULT"
+mk_claude_payload "$P_T" "title-5" "$TRANSCRIPT"
+run_test "title off by default" "claude" "$P_T" 1 "Claude Code: Done" 3 "white_check_mark" "demo-claude" "false"
+export NTFY_AGENT_INCLUDE_TITLE=1
+mk_claude_payload "$P_T" "title-6" "$TRANSCRIPT"
+run_test "title env 1 enables" "claude" "$P_T" 1 "Claude Code: Done" 3 "white_check_mark" "demo-claude · Ação no ntfy" "false"
+run_test "title not used in manual mode" "claude" "" 1 "Claude Code: Done" 3 "white_check_mark" "manual-text" "false" --kind done --text "manual-text"
+unset NTFY_AGENT_INCLUDE_TITLE
 
 echo "POSIX sh tests: ${PASSED} passed, ${FAILED} failed"
 if [ "$FAILED" -gt 0 ]; then
