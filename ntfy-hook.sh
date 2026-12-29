@@ -512,24 +512,19 @@ ${ts} ${h}"
         fi
         printf '%s\n' "$DRY_LINE" >> "$NTFY_AGENT_DRYRUN"
     else
+        # The token goes through curl's stdin config (-K -), never on the command line,
+        # so it does not show up in the process list.
+        AUTH_CFG=""
         if [ -n "$CFG_TOKEN" ]; then
-            curl -sS -o /dev/null --max-time 3 \
-                -X POST \
-                -H "Authorization: Bearer ${CFG_TOKEN}" \
-                -H "Title: ${TITLE_HDR}" \
-                -H "Priority: ${PRIORITY_VAL}" \
-                -H "Tags: ${TAGS_VAL}" \
-                --data-binary "$BODY" \
-                "$URL" >/dev/null 2>&1 || debug_log "curl request failed"
-        else
-            curl -sS -o /dev/null --max-time 3 \
-                -X POST \
-                -H "Title: ${TITLE_HDR}" \
-                -H "Priority: ${PRIORITY_VAL}" \
-                -H "Tags: ${TAGS_VAL}" \
-                --data-binary "$BODY" \
-                "$URL" >/dev/null 2>&1 || debug_log "curl request failed"
+            AUTH_CFG="header = \"Authorization: Bearer ${CFG_TOKEN}\""
         fi
+        printf '%s\n' "$AUTH_CFG" | curl -sS -o /dev/null --max-time 3 -K - \
+            -X POST \
+            -H "Title: ${TITLE_HDR}" \
+            -H "Priority: ${PRIORITY_VAL}" \
+            -H "Tags: ${TAGS_VAL}" \
+            --data-binary "$BODY" \
+            "$URL" >/dev/null 2>&1 || debug_log "curl request failed"
     fi
 
     if [ -n "$SESSION_ID" ] && [ -n "$DEDUP_HASH" ]; then

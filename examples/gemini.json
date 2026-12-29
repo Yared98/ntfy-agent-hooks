@@ -7,7 +7,7 @@
             {
               "type": "command",
               "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" gemini",
-              "timeout": 5000
+              "timeout": 10000
             }
           ]
         }
@@ -18,7 +18,7 @@
             {
               "type": "command",
               "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" gemini",
-              "timeout": 5000
+              "timeout": 10000
             }
           ]
         }
@@ -33,7 +33,7 @@
             {
               "type": "command",
               "command": "sh ~/ntfy-hook.sh gemini",
-              "timeout": 5000
+              "timeout": 10000
             }
           ]
         }
@@ -44,7 +44,7 @@
             {
               "type": "command",
               "command": "sh ~/ntfy-hook.sh gemini",
-              "timeout": 5000
+              "timeout": 10000
             }
           ]
         }

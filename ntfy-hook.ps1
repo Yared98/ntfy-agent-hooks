@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 function Write-DebugLog {
     param([string]$Message)
@@ -192,7 +193,9 @@ try {
     } else {
         $rawInput = ''
         if ([Console]::IsInputRedirected) {
-            $rawInput = [Console]::In.ReadToEnd()
+            # Hook payloads are UTF-8; Windows PowerShell 5.1 would read them in the OEM code page.
+            $stdinReader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding($false)))
+            $rawInput = $stdinReader.ReadToEnd()
         }
         if ([string]::IsNullOrWhiteSpace($rawInput)) {
             exit 0
@@ -464,6 +467,8 @@ try {
         if ($hasAuth) {
             $headers['Authorization'] = "Bearer $token"
         }
+        # Windows PowerShell 5.1 on older .NET may not offer TLS 1.2 by default.
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
         $bodyBytes = $utf8NoBom.GetBytes($body)
         $null = Invoke-WebRequest -UseBasicParsing -Method Post -Uri $url -Headers $headers -Body $bodyBytes -TimeoutSec 3
     }

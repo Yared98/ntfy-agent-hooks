@@ -4,7 +4,7 @@
       "ntfy-notify": {
         "event": "Stop",
         "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" agy",
-        "timeout": 5
+        "timeout": 10
       }
     }
   },
@@ -13,7 +13,7 @@
       "ntfy-notify": {
         "event": "Stop",
         "command": "sh ~/ntfy-hook.sh agy",
-        "timeout": 5
+        "timeout": 10
       }
     }
   }
