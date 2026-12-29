@@ -1,0 +1,6 @@
+{
+  "hook_event_name": "stop",
+  "status": "completed",
+  "workspace_roots": ["/home/user/demo-cursor/"],
+  "conversation_id": "conv-cursor-1"
+}

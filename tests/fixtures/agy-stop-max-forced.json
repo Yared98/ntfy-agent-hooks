@@ -1,0 +1,6 @@
+{
+  "hookEventName": "Stop",
+  "terminationReason": "MAX_FORCED_INVOCATIONS",
+  "workspaceRoots": ["/home/user/demo-agy-forced"],
+  "conversationId": "conv-agy-4"
+}

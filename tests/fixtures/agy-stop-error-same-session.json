@@ -1,0 +1,6 @@
+{
+  "hookEventName": "Stop",
+  "terminationReason": "ERROR",
+  "workspacePaths": ["C:\\Projects\\win-agy"],
+  "rootConversationId": "root-agy-1"
+}

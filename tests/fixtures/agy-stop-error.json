@@ -1,0 +1,6 @@
+{
+  "hookEventName": "Stop",
+  "terminationReason": "ERROR",
+  "workspacePaths": ["/home/user/demo-agy"],
+  "conversationId": "conv-agy-2"
+}

@@ -1,0 +1,54 @@
+{
+  "windows": {
+    "hooks": {
+      "AfterAgent": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" gemini",
+              "timeout": 5000
+            }
+          ]
+        }
+      ],
+      "Notification": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" gemini",
+              "timeout": 5000
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "posix": {
+    "hooks": {
+      "AfterAgent": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "sh ~/ntfy-hook.sh gemini",
+              "timeout": 5000
+            }
+          ]
+        }
+      ],
+      "Notification": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "sh ~/ntfy-hook.sh gemini",
+              "timeout": 5000
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

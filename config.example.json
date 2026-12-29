@@ -1,0 +1,12 @@
+{
+  "server": "https://ntfy.sh",
+  "topic": "my-agents",
+  "token": "tk_example",
+  "idle_seconds": 120,
+  "priority": {
+    "done": 3,
+    "attention": 4,
+    "error": 4
+  },
+  "agents": ["claude", "cursor", "grok", "agy", "gemini", "codex"]
+}

@@ -1,0 +1,5 @@
+{
+  "hook_event_name": "Stop",
+  "cwd": "/home/user/demo-codex",
+  "session_id": "sess-codex-1"
+}

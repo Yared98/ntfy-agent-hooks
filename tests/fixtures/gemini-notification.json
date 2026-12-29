@@ -1,0 +1,5 @@
+{
+  "hook_event_name": "Notification",
+  "cwd": "/home/user/demo-gemini",
+  "session_id": "sess-gemini-2"
+}

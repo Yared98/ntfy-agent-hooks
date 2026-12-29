@@ -1,0 +1,54 @@
+{
+  "windows": {
+    "hooks": {
+      "Stop": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" codex",
+              "timeout": 5
+            }
+          ]
+        }
+      ],
+      "PermissionRequest": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\YOUR_USER\\ntfy-hook.ps1\" codex",
+              "timeout": 5
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "posix": {
+    "hooks": {
+      "Stop": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "sh ~/ntfy-hook.sh codex",
+              "timeout": 5
+            }
+          ]
+        }
+      ],
+      "PermissionRequest": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "sh ~/ntfy-hook.sh codex",
+              "timeout": 5
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

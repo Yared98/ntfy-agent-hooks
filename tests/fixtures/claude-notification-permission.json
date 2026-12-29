@@ -1,0 +1,6 @@
+{
+  "hook_event_name": "Notification",
+  "notification_type": "permission_prompt",
+  "cwd": "/home/user/demo-claude",
+  "session_id": "sess-claude-1"
+}

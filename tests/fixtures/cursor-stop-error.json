@@ -1,0 +1,6 @@
+{
+  "hook_event_name": "stop",
+  "status": "error",
+  "workspace_roots": ["C:\\Projects\\win-cursor\\"],
+  "conversation_id": "conv-cursor-2"
+}

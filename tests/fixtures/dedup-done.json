@@ -1,0 +1,6 @@
+{
+  "hookEventName": "Stop",
+  "terminationReason": "COMPLETED",
+  "workspacePaths": ["/home/user/demo-dedup"],
+  "rootConversationId": "sess-dedup-1"
+}

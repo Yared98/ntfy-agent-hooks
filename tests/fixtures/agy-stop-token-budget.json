@@ -1,0 +1,6 @@
+{
+  "hookEventName": "Stop",
+  "terminationReason": "MAX_TOKEN_BUDGET_EXCEEDED",
+  "workspaceRoots": ["/home/user/demo-agy-budget"],
+  "conversationId": "conv-agy-5"
+}
